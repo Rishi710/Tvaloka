@@ -34,7 +34,7 @@ export const TRUSTED_TALES: TrustedTaleEntry[] = [
     videoSrc: "https://cdn.shopify.com/videos/c/o/v/b2d3ac2f4ba94fdaa57bf564646c8e17.mp4",
   },
   {
-    handle: "Castor Cold Pressed Oil For Hair & Skin 100% Pure",
+    handle: "Prabha Hair Nourishment Oil Amla, Bhringraj, Neem & Methi",
     videoSrc: "https://cdn.shopify.com/videos/c/o/v/1325f802c6c44162b7d25dcbca11f33f.mp4",
   },
   {
