@@ -473,6 +473,81 @@ interface ReviewsSectionProps {
 
 type LoadState = "idle" | "loading" | "done" | "error";
 
+/* ─── Pagination ──────────────────────────────────────────────────── */
+
+const REVIEWS_PER_PAGE = 5;
+
+/** Page numbers to show: first, last, the current one and its neighbours; "…" for gaps. */
+function pageList(current: number, total: number): Array<number | "gap"> {
+  const wanted = [...new Set([1, current - 1, current, current + 1, total])]
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+  const out: Array<number | "gap"> = [];
+  let previous = 0;
+  for (const n of wanted) {
+    if (n - previous === 2) out.push(n - 1);
+    else if (n - previous > 2) out.push("gap");
+    out.push(n);
+    previous = n;
+  }
+  return out;
+}
+
+function Pagination({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) {
+  const base =
+    "flex h-9 min-w-9 items-center justify-center rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
+  const idle = "border-[#d5d5d5] bg-white text-black hover:border-black";
+
+  return (
+    <nav aria-label="Reviews pages" className="flex flex-wrap items-center justify-center gap-1.5 pt-4">
+      <button
+        type="button"
+        onClick={() => onChange(page - 1)}
+        disabled={page <= 1}
+        aria-label="Previous page"
+        className={`${base} ${idle}`}
+      >
+        &lsaquo;
+      </button>
+      {pageList(page, totalPages).map((item, index) =>
+        item === "gap" ? (
+          <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-xs text-[#888888]">
+            &hellip;
+          </span>
+        ) : (
+          <button
+            key={item}
+            type="button"
+            onClick={() => onChange(item)}
+            aria-label={`Page ${item}`}
+            aria-current={item === page ? "page" : undefined}
+            className={`${base} ${item === page ? "border-black bg-black text-white" : idle}`}
+          >
+            {item}
+          </button>
+        ),
+      )}
+      <button
+        type="button"
+        onClick={() => onChange(page + 1)}
+        disabled={page >= totalPages}
+        aria-label="Next page"
+        className={`${base} ${idle}`}
+      >
+        &rsaquo;
+      </button>
+    </nav>
+  );
+}
+
 /* ─── Main Component ──────────────────────────────────────────────── */
 
 export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps) {
@@ -487,11 +562,19 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState<"newest" | "highest" | "lowest">("newest");
+  const [page, setPage] = useState(1);
   const sectionRef = useRef<HTMLElement>(null);
+  const listTopRef = useRef<HTMLDivElement>(null);
+
+  // Changing the filter or sort starts again from the first page.
+  const filterByRating = (rating: number | null) => {
+    setSelectedRating(rating);
+    setPage(1);
+  };
 
   const fetchReviews = useCallback(() => {
     setLoadState("loading");
-    fetch(`/api/reviews?productId=${numericId}`, { cache: "no-store" })
+    fetch(`/api/reviews?productId=${numericId}&all=1`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d: {
         totalReviews?: number;
@@ -540,6 +623,17 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
     });
     return list;
   }, [reviews, selectedRating, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSortedReviews.length / REVIEWS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const pageReviews = filteredAndSortedReviews.slice(
+    (currentPage - 1) * REVIEWS_PER_PAGE,
+    currentPage * REVIEWS_PER_PAGE,
+  );
+  const goToPage = (next: number) => {
+    setPage(next);
+    listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <section
@@ -650,7 +744,7 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
                   <button
                     key={star}
                     type="button"
-                    onClick={() => setSelectedRating(isSelected ? null : star)}
+                    onClick={() => filterByRating(isSelected ? null : star)}
                     className={`group flex items-center gap-3 text-left w-full rounded-md px-2 py-1 transition-colors cursor-pointer ${
                       isSelected ? "bg-black/5 font-semibold" : "hover:bg-black/5"
                     }`}
@@ -675,14 +769,17 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
           </div>
 
           {/* Controls: Filter chips + Sort dropdown */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#eeeeee] pb-4">
+          <div
+            ref={listTopRef}
+            className="flex scroll-mt-[calc(var(--header-h,0px)+1rem)] flex-wrap items-center justify-between gap-4 border-b border-[#eeeeee] pb-4"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-[#888888] uppercase tracking-wider mr-1">
                 Filter:
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedRating(null)}
+                onClick={() => filterByRating(null)}
                 className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                   selectedRating === null
                     ? "bg-black text-white"
@@ -699,7 +796,7 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
                   <button
                     key={star}
                     type="button"
-                    onClick={() => setSelectedRating(isSelected ? null : star)}
+                    onClick={() => filterByRating(isSelected ? null : star)}
                     className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1 ${
                       isSelected
                         ? "bg-black text-white"
@@ -721,7 +818,10 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
               <select
                 id="sort-reviews"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as "newest" | "highest" | "lowest")}
+                onChange={(e) => {
+                  setSortBy(e.target.value as "newest" | "highest" | "lowest");
+                  setPage(1);
+                }}
                 className="rounded-lg border border-[#d5d5d5] bg-white px-2.5 py-1 text-xs text-black outline-none focus:border-black cursor-pointer"
               >
                 <option value="newest">Most Recent</option>
@@ -737,7 +837,7 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
               <p className="text-sm">No reviews match the selected filter.</p>
               <button
                 type="button"
-                onClick={() => setSelectedRating(null)}
+                onClick={() => filterByRating(null)}
                 className="mt-2 text-xs font-semibold text-black underline cursor-pointer"
               >
                 Show all reviews
@@ -745,7 +845,7 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredAndSortedReviews.map((rev) => {
+              {pageReviews.map((rev) => {
                 const initial = (rev.author || "V").charAt(0).toUpperCase();
                 return (
                   <article
@@ -794,6 +894,17 @@ export function ReviewsSection({ productId, productTitle }: ReviewsSectionProps)
                   </article>
                 );
               })}
+
+              {totalPages > 1 && (
+                <>
+                  <Pagination page={currentPage} totalPages={totalPages} onChange={goToPage} />
+                  <p aria-live="polite" className="text-center text-[11px] text-[#888888]">
+                    Showing {(currentPage - 1) * REVIEWS_PER_PAGE + 1}&ndash;
+                    {(currentPage - 1) * REVIEWS_PER_PAGE + pageReviews.length} of{" "}
+                    {filteredAndSortedReviews.length} reviews
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>

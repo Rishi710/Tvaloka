@@ -6,6 +6,8 @@ import { ShopifyProduct } from "../../lib/shopify/types";
 import { useCart } from "../../components/CartContext";
 import { CartQuantityStepper } from "../../components/CartQuantityStepper";
 import { pixelCustomizeProduct } from "../../lib/pixel";
+import { useCheckout } from "../../lib/useCheckout";
+import { PayButtonContent, payButtonClass } from "../../components/PayButtonContent";
 import { CartIcon, CheckIcon, CloseIcon, CopyIcon } from "../../components/icons";
 
 function MinusIcon({ className }: { className?: string }) {
@@ -193,6 +195,9 @@ export function ProductActions({ product }: ProductActionsProps) {
 
   const { addItem, items, updateQuantity } = useCart();
 
+  // Buy Now pays for just this product; whatever is in the cart stays there.
+  const { startCheckout, isCheckingOut, checkoutError } = useCheckout();
+
   useEffect(() => {
     if (!openPanel) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -252,6 +257,24 @@ export function ProductActions({ product }: ProductActionsProps) {
     setTimeout(() => {
       setAdding(false);
     }, 400);
+  };
+
+  const handleBuyNow = () => {
+    if (!isAvailable || !selectedVariant) return;
+    startCheckout([
+      {
+        variantId: selectedVariant.id,
+        productId: product.id,
+        // What the shopper sees: the cart count once added, else the picker.
+        quantity: quantityInCart > 0 ? quantityInCart : quantity,
+        title: product.title,
+        variantTitle: selectedVariant.title === "Default Title" ? "" : selectedVariant.title,
+        sizeLabel: sizeValue?.trim() || null,
+        imageUrl: selectedVariant.image?.url ?? product.featuredImage?.url ?? null,
+        priceAmount: parseFloat(selectedVariant.price?.amount ?? "0"),
+        currencyCode: selectedVariant.price?.currencyCode,
+      },
+    ]);
   };
 
   return (
@@ -468,6 +491,22 @@ export function ProductActions({ product }: ProductActionsProps) {
             <span>Sold Out</span>
           )}
         </button>
+        )}
+
+        {isAvailable && (
+          <button
+            type="button"
+            onClick={handleBuyNow}
+            disabled={isCheckingOut}
+            className={`mt-3 ${payButtonClass}`}
+          >
+            <PayButtonContent label={isCheckingOut ? "Please wait…" : "Buy Now"} busy={isCheckingOut} />
+          </button>
+        )}
+        {checkoutError && (
+          <p role="alert" className="mt-2 text-center text-xs font-semibold text-error">
+            {checkoutError}
+          </p>
         )}
       </div>
     </div>

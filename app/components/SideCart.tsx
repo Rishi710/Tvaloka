@@ -2,13 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useCart } from "./CartContext";
 import { CloseIcon } from "./icons";
-import { createCart } from "../lib/shopify/queries/cart";
-import { pixelInitiateCheckout, toContentId } from "../lib/pixel";
-import { MAGIC_CHECKOUT_ENABLED, startMagicCheckout } from "../lib/magicCheckout";
+import { useCheckout } from "../lib/useCheckout";
+import { PayButtonContent, payButtonClass } from "./PayButtonContent";
 
 // ---------------------------------------------------------------------------
 // Minus / Plus icons (inline — no extra import needed)
@@ -54,67 +52,14 @@ export function SideCart() {
   const { items, isOpen, closeCart, removeItem, clearCart, updateQuantity, subtotal, currencyCode, totalQuantity } =
     useCart();
 
-  const router = useRouter();
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const [isCheckingOut, setIsCheckingOut] = useState(false);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
-
-  async function handleCheckout() {
-    setCheckoutError(null);
-    setIsCheckingOut(true);
-    pixelInitiateCheckout({
-      contentIds: items.map((item) => toContentId(item.productId, item.variantId)),
-      numItems: items.reduce((sum, item) => sum + item.quantity, 0),
-      value: items.reduce((sum, item) => sum + item.priceAmount * item.quantity, 0),
-      currencyCode: items[0]?.currencyCode,
-    });
-    if (MAGIC_CHECKOUT_ENABLED) {
-      try {
-        await startMagicCheckout(
-          items.map((item) => ({
-            variantId: item.variantId,
-            productId: item.productId,
-            quantity: item.quantity,
-            title: item.title,
-            variantTitle: item.variantTitle,
-            sizeLabel: item.sizeLabel,
-            imageUrl: item.imageUrl,
-            priceAmount: item.priceAmount,
-          })),
-          {
-            onPaid: () => {
-              clearCart();
-              closeCart();
-              setIsCheckingOut(false);
-              router.push("/order-confirmation");
-            },
-            onDismiss: () => setIsCheckingOut(false),
-          },
-        );
-        return;
-      } catch (error) {
-        // Magic Checkout couldn't open (not linked yet, blocked, API error):
-        // carry on to the normal Shopify checkout below.
-        console.error("Magic Checkout unavailable, using Shopify checkout:", error);
-      }
-    }
-    try {
-      const lines = items.map((item) => ({
-        merchandiseId: item.variantId,
-        quantity: item.quantity,
-      }));
-      const cart = await createCart(lines);
-      if (!cart?.checkoutUrl) {
-        throw new Error("No checkout URL returned");
-      }
-      window.location.href = cart.checkoutUrl;
-    } catch (error) {
-      console.error("Failed to start Shopify checkout:", error);
-      setCheckoutError("We couldn't start checkout just now. Please try again.");
-      setIsCheckingOut(false);
-    }
-  }
+  const { startCheckout, isCheckingOut, checkoutError } = useCheckout({
+    onPaid: () => {
+      clearCart();
+      closeCart();
+    },
+  });
 
   // Focus trap + Escape key
   useEffect(() => {
@@ -353,14 +298,14 @@ export function SideCart() {
               Taxes &amp; shipping calculated at checkout.
             </p>
 
-            {/* Checkout CTA — creates a real Shopify cart and hands off to Shopify's own checkout */}
+            {/* Checkout CTA: Magic Checkout, or Shopify checkout (see useCheckout) */}
             <button
               type="button"
-              onClick={handleCheckout}
+              onClick={() => startCheckout(items)}
               disabled={isCheckingOut}
-              className="flex w-full items-center justify-center rounded-[5px] bg-black px-6 py-3.5 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-[#1a1a1a] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              className={payButtonClass}
             >
-              {isCheckingOut ? "Redirecting to Checkout…" : "Proceed to Checkout"}
+              <PayButtonContent label={isCheckingOut ? "Please wait…" : "Checkout"} busy={isCheckingOut} />
             </button>
             {checkoutError && (
               <p role="alert" className="text-center text-xs font-semibold text-error">

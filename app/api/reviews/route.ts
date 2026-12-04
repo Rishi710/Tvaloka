@@ -81,6 +81,55 @@ function parseJudgeMeHtml(rawHtml: string): ReviewData {
   return { averageRating, totalReviews, histogram, reviews };
 }
 
+/* ─── Judge.me widget fetch ────────────────────────────────────────── */
+
+// Judge.me returns one page at a time: 5 reviews by default, at most 30.
+const ALL_PER_PAGE = 30;
+const ALL_MAX_PAGES = 10; // up to 300 reviews per product
+
+class JudgeMeError extends Error {
+  constructor(public status: number) {
+    super(`Judge.me error: ${status}`);
+  }
+}
+
+async function fetchWidget(productId: string, page?: number): Promise<string> {
+  const url = new URL(`${JUDGEME_WIDGETS_BASE}/product_review`);
+  url.searchParams.set("shop_domain", SHOP_DOMAIN);
+  url.searchParams.set("api_token", PUBLIC_TOKEN);
+  url.searchParams.set("external_id", productId);
+  if (page) {
+    url.searchParams.set("per_page", String(ALL_PER_PAGE));
+    url.searchParams.set("page", String(page));
+  }
+
+  const res = await fetch(url.toString(), { cache: "no-store" });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    console.error(`[/api/reviews GET] Judge.me ${res.status}: ${text}`);
+    throw new JudgeMeError(res.status);
+  }
+  const data = (await res.json()) as { widget?: string; html?: string };
+  return data.widget ?? data.html ?? "";
+}
+
+/** Every review of a product (for the product page, which pages through them). */
+async function fetchAllReviews(productId: string): Promise<ReviewData> {
+  const first = parseJudgeMeHtml(await fetchWidget(productId, 1));
+  const pages = Math.min(Math.ceil(first.totalReviews / ALL_PER_PAGE), ALL_MAX_PAGES);
+
+  const reviews = [...first.reviews];
+  // A few at a time, to stay gentle on Judge.me.
+  for (let page = 2; page <= pages; page += 3) {
+    const batch = [page, page + 1, page + 2].filter((n) => n <= pages);
+    const htmls = await Promise.all(batch.map((n) => fetchWidget(productId, n)));
+    for (const html of htmls) reviews.push(...parseJudgeMeHtml(html).reviews);
+  }
+
+  const unique = [...new Map(reviews.map((r) => [r.id, r])).values()];
+  return { ...first, reviews: unique };
+}
+
 /* ─── GET: fetch product reviews from Judge.me ─────────────────────── */
 
 export async function GET(request: NextRequest) {
@@ -96,37 +145,28 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Reviews service not configured" }, { status: 503 });
   }
 
-  const url = new URL(`${JUDGEME_WIDGETS_BASE}/product_review`);
-  url.searchParams.set("shop_domain", SHOP_DOMAIN);
-  url.searchParams.set("api_token", PUBLIC_TOKEN);
-  url.searchParams.set("external_id", productId);
+  // Ratings are read by every product card on every visit; let the CDN answer
+  // repeats instead of running this function each time.
+  const headers = { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" };
 
   try {
-    const res = await fetch(url.toString(), { cache: "no-store" });
-
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      console.error(`[/api/reviews GET] Judge.me ${res.status}: ${text}`);
-      return Response.json({ error: `Judge.me error: ${res.status}` }, { status: res.status });
+    // ?all=1: every review, without the raw widget HTML. Cards only need the
+    // summary, so they keep the light single-page request.
+    if (searchParams.get("all") === "1") {
+      return Response.json(await fetchAllReviews(productId), { headers });
     }
 
-    const data = (await res.json()) as { widget?: string; html?: string };
-    const rawWidget = data.widget ?? data.html ?? "";
+    const rawWidget = await fetchWidget(productId);
     const parsed = parseJudgeMeHtml(rawWidget);
 
     // Remove temporary hiding style if raw HTML is used
     const cleanHtml = rawWidget.replace(/<style class=['"]jdgm-temp-hiding-style['"]>[\s\S]*?<\/style>/gi, "");
 
-    // Ratings are read by every product card on every visit; let the CDN answer
-    // repeats instead of running this function each time.
-    return Response.json(
-      {
-        html: cleanHtml,
-        ...parsed,
-      },
-      { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" } },
-    );
+    return Response.json({ html: cleanHtml, ...parsed }, { headers });
   } catch (err) {
+    if (err instanceof JudgeMeError) {
+      return Response.json({ error: err.message }, { status: err.status });
+    }
     console.error("[/api/reviews GET] Fetch failed:", err);
     return Response.json({ error: "Failed to fetch reviews" }, { status: 502 });
   }
