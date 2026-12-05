@@ -1,8 +1,8 @@
-/** Inside of the "Checkout" / "Buy Now" buttons: label and payment app marks, centred. */
+/** Inside of the "Checkout" / "Buy Now" buttons: label on the left and payment app marks on the right. */
 
-/** Shared look of both pay buttons: same black, centred style as Add to Cart. */
+/** Shared look of both pay buttons: same black style as Add to Cart, with label left and payment logos right. */
 export const payButtonClass =
-  "flex w-full items-center justify-center gap-3 rounded-[var(--radius-xs)] bg-action-onlight-bg px-4 py-2.5 text-sm font-semibold uppercase tracking-wider text-action-onlight-text transition-colors hover:bg-action-onlight-bg-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
+  "flex w-full items-center justify-between gap-3 rounded-[var(--radius-xs)] bg-action-onlight-bg px-4 py-2.5 text-sm font-semibold uppercase tracking-wider text-action-onlight-text transition-colors hover:bg-action-onlight-bg-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
 
 const circle =
   "flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-black/10 shadow-sm";
