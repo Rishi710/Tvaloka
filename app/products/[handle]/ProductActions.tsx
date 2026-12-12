@@ -7,7 +7,8 @@ import { useCart } from "../../components/CartContext";
 import { CartQuantityStepper } from "../../components/CartQuantityStepper";
 import { pixelCustomizeProduct } from "../../lib/pixel";
 import { useCheckout } from "../../lib/useCheckout";
-import { PayButtonContent, payButtonClass } from "../../components/PayButtonContent";
+import { PurchaseAssurance } from "../../components/PurchaseAssurance";
+import { BuyNowContent, buyNowButtonClass } from "../../components/PayButtonContent";
 import { CartIcon, CheckIcon, CloseIcon, CopyIcon } from "../../components/icons";
 
 function MinusIcon({ className }: { className?: string }) {
@@ -498,9 +499,9 @@ export function ProductActions({ product }: ProductActionsProps) {
             type="button"
             onClick={handleBuyNow}
             disabled={isCheckingOut}
-            className={`mt-3 ${payButtonClass}`}
+            className={`mt-3 ${buyNowButtonClass}`}
           >
-            <PayButtonContent label={isCheckingOut ? "Please wait…" : "Buy Now"} busy={isCheckingOut} />
+            <BuyNowContent label={isCheckingOut ? "Please wait…" : "Buy Now"} busy={isCheckingOut} />
           </button>
         )}
         {checkoutError && (
@@ -508,6 +509,8 @@ export function ProductActions({ product }: ProductActionsProps) {
             {checkoutError}
           </p>
         )}
+
+        <PurchaseAssurance />
       </div>
     </div>
   );

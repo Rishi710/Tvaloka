@@ -4,6 +4,28 @@
 export const payButtonClass =
   "flex w-full items-center justify-between gap-3 rounded-[var(--radius-xs)] bg-action-onlight-bg px-4 py-2.5 text-sm font-semibold uppercase tracking-wider text-action-onlight-text transition-colors hover:bg-action-onlight-bg-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
 
+/** Buy Now: same shape as Add to Cart, a bolt icon and the label centred. */
+export const buyNowButtonClass =
+  "flex w-full items-center justify-center gap-2.5 rounded-[var(--radius-xs)] bg-action-onlight-bg py-4 text-sm font-semibold uppercase tracking-wider text-action-onlight-text transition-colors hover:bg-action-onlight-bg-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
+
+export function BuyNowContent({ label, busy = false }: { label: string; busy?: boolean }) {
+  return (
+    <>
+      {busy ? (
+        <span
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+        />
+      ) : (
+        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.8L13.5 2z" />
+        </svg>
+      )}
+      <span>{label}</span>
+    </>
+  );
+}
+
 const circle =
   "flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-black/10 shadow-sm";
 
