@@ -56,6 +56,13 @@ export interface LastOrder {
   razorpayOrderId: string;
   paymentMethod?: string;
   email?: string;
+  /** Cash-on-delivery fee, when the order has a cash-on-delivery part. */
+  codFee?: number;
+  /** Shipping charged on the order, when there is any. */
+  shippingFee?: number;
+  /** For a part-online order: what was paid now, and what is collected on delivery. */
+  paidOnline?: number;
+  dueOnDelivery?: number;
   total: number;
   currency: string;
   orderStatusUrl?: string;
@@ -104,6 +111,10 @@ interface CompleteResponse {
   orderName?: string;
   paymentMethod?: string;
   email?: string;
+  codFee?: number;
+  shippingFee?: number;
+  paidOnline?: number;
+  dueOnDelivery?: number;
   value?: number;
   currency?: string;
   purchaseEventId?: string;
@@ -190,6 +201,10 @@ export async function startMagicCheckout(
         razorpayOrderId: payment.razorpay_order_id,
         paymentMethod: done?.paymentMethod,
         email: done?.email,
+        codFee: done?.codFee,
+        shippingFee: done?.shippingFee,
+        paidOnline: done?.paidOnline,
+        dueOnDelivery: done?.dueOnDelivery,
         total: done?.value ?? subtotal,
         currency: done?.currency ?? "INR",
         orderStatusUrl: done?.orderStatusUrl,

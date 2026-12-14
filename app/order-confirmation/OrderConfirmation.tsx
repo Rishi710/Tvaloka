@@ -92,6 +92,12 @@ export function OrderConfirmation() {
   const paymentLabel = order.paymentMethod
     ? (PAYMENT_LABELS[order.paymentMethod.toLowerCase()] ?? order.paymentMethod)
     : null;
+  // Some of the order is paid when it arrives (cash on delivery, or part online).
+  const hasCod = (order.codFee ?? 0) > 0 || order.dueOnDelivery !== undefined || order.paymentMethod?.toLowerCase() === "cod";
+  // "Total paid" only when Razorpay told us the whole amount was paid online;
+  // otherwise it could be an advance with the rest due on delivery.
+  const fullyPaid = !hasCod && order.paidOnline !== undefined && order.paidOnline >= order.total;
+  const hasSplit = order.paidOnline !== undefined && order.dueOnDelivery !== undefined;
 
   return (
     <div className="mx-auto max-w-2xl px-4 sm:px-6">
@@ -157,13 +163,46 @@ export function OrderConfirmation() {
           {paymentLabel && (
             <div className="flex justify-between gap-4">
               <dt className="text-tertiary">Payment</dt>
-              <dd className="text-primary">{paymentLabel}</dd>
+              <dd className="text-primary">
+                {hasCod && order.paymentMethod?.toLowerCase() !== "cod" ? `${paymentLabel} + Cash on delivery` : paymentLabel}
+              </dd>
+            </div>
+          )}
+          {(order.shippingFee ?? 0) > 0 && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-tertiary">Shipping</dt>
+              <dd className="text-primary">{money(order.shippingFee ?? 0, order.currency)}</dd>
+            </div>
+          )}
+          {(order.codFee ?? 0) > 0 && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-tertiary">Cash on delivery fee</dt>
+              <dd className="text-primary">{money(order.codFee ?? 0, order.currency)}</dd>
             </div>
           )}
           <div className="flex justify-between gap-4 text-base">
-            <dt className="font-semibold text-primary">{processing ? "Amount" : "Total paid"}</dt>
+            <dt className="font-semibold text-primary">
+              {processing ? "Amount" : fullyPaid ? "Total paid" : "Order total"}
+            </dt>
             <dd className="font-semibold text-primary">{money(order.total, order.currency)}</dd>
           </div>
+          {hasSplit && (
+            <>
+              <div className="flex justify-between gap-4">
+                <dt className="text-tertiary">Paid online</dt>
+                <dd className="text-primary">{money(order.paidOnline ?? 0, order.currency)}</dd>
+              </div>
+              <div className="flex justify-between gap-4 font-semibold">
+                <dt className="text-primary">To pay on delivery</dt>
+                <dd className="text-primary">{money(order.dueOnDelivery ?? 0, order.currency)}</dd>
+              </div>
+            </>
+          )}
+          {hasCod && !hasSplit && (
+            <p className="pt-1 text-xs text-tertiary">
+              Part of this order is paid in cash when it arrives. Please keep the balance ready for the delivery person.
+            </p>
+          )}
           <p className="pt-1 text-xs text-tertiary">Shipping, taxes and any coupon are included in the total.</p>
         </dl>
       </section>
