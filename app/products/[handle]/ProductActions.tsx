@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ShopifyProduct } from "../../lib/shopify/types";
 import { useCart } from "../../components/CartContext";
@@ -8,6 +8,7 @@ import { CartQuantityStepper } from "../../components/CartQuantityStepper";
 import { pixelCustomizeProduct } from "../../lib/pixel";
 import { useCheckout } from "../../lib/useCheckout";
 import { PurchaseAssurance } from "../../components/PurchaseAssurance";
+import { StickyBuyBar, useScrolledPast } from "./StickyBuyBar";
 import { BuyNowContent, buyNowButtonClass } from "../../components/PayButtonContent";
 import { CartIcon, CheckIcon, CloseIcon, CopyIcon } from "../../components/icons";
 
@@ -260,6 +261,22 @@ export function ProductActions({ product }: ProductActionsProps) {
     }, 400);
   };
 
+  // The pinned bar appears once the page's own buttons have scrolled away.
+  const buttonsEndRef = useRef<HTMLDivElement>(null);
+  const showStickyBar = useScrolledPast(buttonsEndRef);
+  const formatMoney = (amount: number, currency: string) =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  const unitPrice = selectedVariant?.price ? parseFloat(selectedVariant.price.amount) : null;
+  const unitCompareAt = selectedVariant?.compareAtPrice
+    ? parseFloat(selectedVariant.compareAtPrice.amount)
+    : null;
+  const stickyCurrency = selectedVariant?.price?.currencyCode ?? "INR";
+
   const handleBuyNow = () => {
     if (!isAvailable || !selectedVariant) return;
     startCheckout([
@@ -509,9 +526,30 @@ export function ProductActions({ product }: ProductActionsProps) {
             {checkoutError}
           </p>
         )}
+        {/* Zero-height marker: once it scrolls off the top, the sticky bar shows. */}
+        <div ref={buttonsEndRef} aria-hidden="true" />
 
         <PurchaseAssurance />
       </div>
+
+      <StickyBuyBar
+        visible={showStickyBar}
+        title={product.title}
+        price={unitPrice !== null ? formatMoney(unitPrice, stickyCurrency) : null}
+        compareAtPrice={
+          unitPrice !== null && unitCompareAt !== null && unitCompareAt > unitPrice
+            ? formatMoney(unitCompareAt, stickyCurrency)
+            : null
+        }
+        isAvailable={Boolean(isAvailable)}
+        adding={adding}
+        isCheckingOut={isCheckingOut}
+        quantityInCart={quantityInCart}
+        onAddToCart={handleAddToCart}
+        onBuyNow={handleBuyNow}
+        onDecrease={() => selectedVariant && updateQuantity(selectedVariant.id, quantityInCart - 1)}
+        onIncrease={() => selectedVariant && addItem(product, selectedVariant.id, 1)}
+      />
     </div>
   );
 }

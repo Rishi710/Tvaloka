@@ -236,15 +236,10 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           products={allProducts}
         />
 
-        {/* ── Judge.me Customer Reviews & Write-a-Review ── */}
-        <ReviewsSection
-          productId={product.id}
-          productTitle={product.title}
-        />
       </div>
 
-      {/* ── Best Sellers (outside the max-w-7xl/px wrapper above so it can
-             manage its own full-bleed band + padding, matching the home page) ── */}
+      {/* ── Best Sellers (outside the max-w-7xl/px wrapper so it can manage its
+             own full-bleed band + padding, matching the home page) ── */}
       <BestSellers
         excludeProductId={product.id}
         // Own page size = own cache entry, so this long window doesn't depend on
@@ -253,6 +248,14 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         revalidate={REVALIDATE_PRODUCT}
         className="mt-16 border-t border-[#e5e5e5] sm:mt-24"
       />
+
+      {/* ── Judge.me Customer Reviews & Write-a-Review (after Best Sellers) ── */}
+      <div className="mx-auto max-w-7xl px-0 sm:px-6 lg:px-8">
+        <ReviewsSection
+          productId={product.id}
+          productTitle={product.title}
+        />
+      </div>
     </main>
   );
 }

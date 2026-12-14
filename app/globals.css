@@ -75,6 +75,15 @@ body {
   font-family: var(--font-open-sans), Arial, Helvetica, sans-serif;
 }
 
+/* The product page's pinned buy bar sits over the bottom of the screen: leave
+   room for it so the footer isn't hidden, and lift the back-to-top button. */
+body[data-sticky-bar] {
+  padding-bottom: 4.5rem;
+}
+body[data-sticky-bar] [aria-label="Back to top"] {
+  bottom: 5.5rem;
+}
+
 /* The browser's own clear (x) button on type="search" inputs duplicates the
    custom clear/close controls, so hide it everywhere. */
 input[type="search"]::-webkit-search-cancel-button,
