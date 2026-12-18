@@ -11,6 +11,7 @@ import { ProductActions } from "./ProductActions";
 import { ProductIngredientsSection } from "./ProductIngredientsSection";
 import { ReviewsSection } from "./ReviewsSection";
 import { BestSellers } from "../../components/BestSellers";
+import { TrustedTalesSection } from "../../components/TrustedTalesSection";
 import { getIngredientsForProduct } from "../../lib/productIngredients";
 import type { ShopifyProduct } from "../../lib/shopify/types";
 import { REVALIDATE_PRODUCT } from "../../lib/shopify/cache";
@@ -236,6 +237,11 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           products={allProducts}
         />
 
+      </div>
+
+      {/* ── Trusted Tales (customer videos), right after the ingredients ── */}
+      <div className="mt-16 border-t border-[#e5e5e5] sm:mt-24">
+        <TrustedTalesSection />
       </div>
 
       {/* ── Best Sellers (outside the max-w-7xl/px wrapper so it can manage its
